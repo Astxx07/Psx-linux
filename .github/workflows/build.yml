@@ -1,0 +1,42 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -y
+          sudo apt-get install -y gcc-mipsel-linux-gnu cmake git build-essential
+          git clone --depth 1 https://github.com/Lameguy64/mkpsxiso.git
+          cd mkpsxiso && mkdir build && cd build
+          cmake -DCMAKE_BUILD_TYPE=Release .. && make -j2
+          sudo cp mkpsxiso /usr/local/bin/
+      - run: |
+          mkdir -p ~/psn00bsdk/include
+          git clone --depth 1 https://github.com/Lameguy64/PSn00bSDK.git
+          cp -r PSn00bSDK/libpsn00b/include/* ~/psn00bsdk/include/
+          printf 'BOOT = cdrom:\\ARCH.EXE;1\nTCB = 4\nEVT = 10\nSTACK = 801FFFF0\n' > system.cnf
+          cat > iso.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <iso_project image_name="arch.bin" cue_sheet="arch.cue" no_xa="1">
+            <track type="data">
+              <identifiers system="PSX-CD" application="PSX-CD" volume_label="ARCHDESK"/>
+              <directory_tree>
+                <file name="SYSTEM.CNF" source="system.cnf" type="data"/>
+                <file name="ARCH.EXE"  source="arch.exe"    type="data"/>
+              </directory_tree>
+            </track>
+          </iso_project>
+          EOF
+      - run: |
+          mipsel-linux-gnu-gcc -march=mips1 -msoft-float -G0 -fno-builtin -O1 \
+            -fno-pic -mno-abicalls -I$HOME/psn00bsdk/include -o arch.exe arch_psx.c \
+            -nostdlib -Ttext=0x80010000 -Wl,--oformat,binary || true
+      - run: |
+          mkpsxiso -y iso.xml
+          mkdir out && cp arch.bin arch.cue out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: psx-game
+          path: out/
