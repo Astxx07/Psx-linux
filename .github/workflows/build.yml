@@ -6,8 +6,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          sudo apt-get update -y
-          sudo apt-get install -y gcc-mipsel-linux-gnu cmake git build-essential
+          for i in 1 2 3; do sudo apt-get update -y && break || sleep 15; done
+          for i in 1 2 3; do sudo apt-get install -y gcc-mipsel-linux-gnu build-essential && break || sleep 15; done
+      - run: |
           git clone --depth 1 https://github.com/Lameguy64/mkpsxiso.git
           cd mkpsxiso && mkdir build && cd build
           cmake -DCMAKE_BUILD_TYPE=Release .. && make -j2
